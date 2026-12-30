@@ -31,13 +31,12 @@ const scriptFilesToLoad = [
   'disable-click.js',
   'footer-badges.js',
   'headerSearchInputPlaceholder.js',
-  'itemTable-row-Move.js',
+  'itemTable-row-MoveNEW.js',
   'link-reformatter-more.js',
-  'link-reformatter-thumb+artist.js',
+'link-reformatter-thumb+artist.js',
   'panel-expand.js',
 	'uv-cp.js',
   'video-stream-embed-1.2.js',
-  'Untitled.js',
 ];
 
 (function() {
