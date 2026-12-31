@@ -1,19 +1,5 @@
-/* ==========================================
-   CONTENTdm - Responsive Related Objects
-
-   Desktop (770px and wider):
-   Show selected metadata fields in right column.
-
-   Mobile (769px and narrower):
-   Show original fields in left column.
-
-   Original metadata rows are never moved.
-========================================== */
-
 (function () {
     'use strict';
-
-    const BREAKPOINT = 769;
 
     const FIELDS = [
         '.field-relate',
@@ -22,22 +8,11 @@
 
     const CONTAINER_ID = 'custom-related-metadata';
 
-    let timer = null;
-    let lastItemId = null;
-
-
-    /* ==========================================
-       CSS
-    ========================================== */
-
     const style = document.createElement('style');
 
     style.textContent = `
         @media (min-width: 770px) {
-            .cdm-related-positioned
             .ItemView-mainColumn tr.field-relate,
-
-            .cdm-related-positioned
             .ItemView-mainColumn tr.field-relata {
                 display: none;
             }
@@ -62,481 +37,308 @@
     document.head.appendChild(style);
 
 
-    /* ==========================================
-       GET CURRENT CONTENTdm ITEM
-    ========================================== */
-
-    function getItemPage() {
-
-        return document.querySelector(
-            '.cdm-item-page'
-        );
-
-    }
-
-
     function getItemId() {
+        const page = document.querySelector('.cdm-item-page');
 
-        const itemPage = getItemPage();
+        if (!page) return null;
 
-        if (!itemPage) {
-            return null;
-        }
+        const idClass = [...page.classList]
+            .find(function (className) {
+                return /^cdm-item-page-\d+$/.test(className);
+            });
 
-        const itemClass =
-            Array.from(itemPage.classList).find(
-                function (className) {
-
-                    return (
-                        className.indexOf(
-                            'cdm-item-page-'
-                        ) === 0 &&
-                        className !==
-                            'cdm-item-page'
-                    );
-
-                }
-            );
-
-        if (!itemClass) {
-            return null;
-        }
-
-        return itemClass.substring(
-            'cdm-item-page-'.length
-        );
-
+        return idClass
+            ? idClass.replace('cdm-item-page-', '')
+            : null;
     }
 
 
-    /* ==========================================
-       REMOVE ONLY OUR COPY
-    ========================================== */
+    function getSourceText() {
+        const source = document.querySelector(
+            '.ItemView-mainColumn tr.field-relate'
+        );
 
-    function removeCopy() {
+        if (!source) return '';
 
+        return source.innerText.trim();
+    }
+
+
+    function buildRelatedMetadata() {
+        const itemPage = document.querySelector('.row.foo');
+
+        if (!itemPage) return false;
+
+        const mainColumn =
+            itemPage.querySelector('.ItemView-mainColumn');
+
+        const sideColumn =
+            itemPage.querySelector('.ItemView-sideColumn');
+
+        if (!mainColumn || !sideColumn) return false;
+
+
+        /*
+         * Remove the previous right-column copy.
+         */
         const existing =
-            document.getElementById(
-                CONTAINER_ID
-            );
+            sideColumn.querySelector('#' + CONTAINER_ID);
 
         if (existing) {
             existing.remove();
         }
 
-        const itemPage = getItemPage();
 
-        if (itemPage) {
+        const container = document.createElement('div');
 
-            itemPage.classList.remove(
-                'cdm-related-positioned'
-            );
-
-        }
-
-    }
+        container.id = CONTAINER_ID;
 
 
-    /* ==========================================
-       CHECK THAT CONTENTdm HAS FINISHED
-       BUILDING THE CURRENT RECORD
-    ========================================== */
+        const table = document.createElement('table');
 
-    function recordIsReady(itemId) {
-
-        if (getItemId() !== itemId) {
-            return false;
-        }
-
-        const itemPage = getItemPage();
-
-        if (!itemPage) {
-            return false;
-        }
-
-        const mainColumn =
-            itemPage.querySelector(
-                '.ItemView-mainColumn'
-            );
-
-        const sideColumn =
-            itemPage.querySelector(
-                '.ItemView-sideColumn'
-            );
-
-        if (!mainColumn || !sideColumn) {
-            return false;
-        }
-
-        /*
-         * We deliberately do NOT require "relate".
-         * Some records may have relata but not relate.
-         */
-
-        const field =
-            mainColumn.querySelector(
-                '.field-relate, .field-relata'
-            );
-
-        if (!field) {
-            return false;
-        }
-
-        /*
-         * Make sure the field has actually received
-         * its CONTENTdm content.
-         */
-        const value =
-            field.querySelector(
-                'td.field-value'
-            );
-
-        if (!value) {
-            return false;
-        }
-
-        return true;
-
-    }
+        table.className = 'ItemMetadata-table';
 
 
-    /* ==========================================
-       COPY CURRENT RECORD'S FIELDS
-    ========================================== */
+        const tbody = document.createElement('tbody');
 
-    function positionFields(itemId) {
-
-        /*
-         * Never work on a different record.
-         */
-        if (getItemId() !== itemId) {
-            return false;
-        }
-
-        const itemPage = getItemPage();
-
-        if (!itemPage) {
-            return false;
-        }
-
-        const mainColumn =
-            itemPage.querySelector(
-                '.ItemView-mainColumn'
-            );
-
-        const sideColumn =
-            itemPage.querySelector(
-                '.ItemView-sideColumn'
-            );
-
-        if (!mainColumn || !sideColumn) {
-            return false;
-        }
+        let fieldsFound = false;
 
 
-        /*
-         * Get the CURRENT fields.
-         */
-        const fields = [];
+        FIELDS.forEach(function (selector) {
 
-        FIELDS.forEach(
-            function (selector) {
+            const original =
+                mainColumn.querySelector(selector);
 
-                const field =
-                    mainColumn.querySelector(
-                        selector
-                    );
-
-                if (field) {
-                    fields.push(field);
-                }
-
-            }
-        );
+            if (!original) return;
 
 
-        if (fields.length === 0) {
-            return false;
-        }
+            /*
+             * Clone whatever is currently in the source column.
+             */
+            const copy =
+                original.cloneNode(true);
+
+            tbody.appendChild(copy);
+
+            fieldsFound = true;
+
+        });
 
 
-        /*
-         * Remove an old copy.
-         */
-        const oldCopy =
-            sideColumn.querySelector(
-                '#' + CONTAINER_ID
-            );
-
-        if (oldCopy) {
-            oldCopy.remove();
-        }
-
-
-        /*
-         * Build the same structure as your original
-         * positioning script.
-         */
-        const container =
-            document.createElement('div');
-
-        container.id =
-            CONTAINER_ID;
-
-
-        const table =
-            document.createElement('table');
-
-        table.className =
-            'ItemMetadata-table';
-
-
-        const tbody =
-            document.createElement('tbody');
-
-
-        fields.forEach(
-            function (original) {
-
-                tbody.appendChild(
-                    original.cloneNode(true)
-                );
-
-            }
-        );
+        if (!fieldsFound) return false;
 
 
         table.appendChild(tbody);
 
         container.appendChild(table);
 
-
-        /*
-         * Insert into the right column.
-         */
         sideColumn.appendChild(container);
 
-
-        /*
-         * Verify insertion.
-         */
-        if (
-            !sideColumn.querySelector(
-                '#' + CONTAINER_ID
-            )
-        ) {
-            return false;
-        }
-
-
-        /*
-         * Only after successful insertion do we hide
-         * the original desktop fields.
-         */
-        itemPage.classList.add(
-            'cdm-related-positioned'
-        );
-
-
         return true;
-
     }
 
 
-    /* ==========================================
-       WAIT FOR THE CURRENT RECORD
-    ========================================== */
+    /*
+     * Wait until CONTENTdm has replaced the source metadata.
+     *
+     * We deliberately do NOT rebuild immediately when
+     * cdm-item-page:update fires.
+     */
+function waitForCurrentMetadata(expectedItemId) {
 
-    function waitForRecord(itemId) {
+    let attempts = 0;
+    const maxAttempts = 80;
 
-        let attempts = 0;
+    const interval = setInterval(function () {
 
-        const maxAttempts = 80;
+        attempts++;
 
-        const interval =
-            setInterval(
-                function () {
+        /*
+         * Make sure we are still on the same record.
+         */
+        const currentItemId = getItemId();
 
-                    attempts++;
-
-
-                    if (
-                        recordIsReady(itemId)
-                    ) {
-
-                        clearInterval(
-                            interval
-                        );
-
-
-                        /*
-                         * One extra browser frame.
-                         *
-                         * This is intentionally separate
-                         * from the formatter. The formatter
-                         * remains completely independent.
-                         */
-                        requestAnimationFrame(
-                            function () {
-
-                                requestAnimationFrame(
-                                    function () {
-
-                                        if (
-                                            getItemId() !==
-                                            itemId
-                                        ) {
-                                            return;
-                                        }
-
-                                        positionFields(
-                                            itemId
-                                        );
-
-                                    }
-                                );
-
-                            }
-                        );
-
-                        return;
-                    }
+        if (currentItemId !== expectedItemId) {
+            clearInterval(interval);
+            return;
+        }
 
 
-                    if (
-                        attempts >=
-                        maxAttempts
-                    ) {
-
-                        clearInterval(
-                            interval
-                        );
-
-                    }
-
-                },
-                200
+        /*
+         * Look for the CURRENT source field.
+         */
+        const source =
+            document.querySelector(
+                '.ItemView-mainColumn tr.field-relate'
             );
 
-    }
+
+        if (!source) {
+
+            /*
+             * CONTENTdm may still be rebuilding the metadata.
+             * Keep waiting rather than giving up.
+             */
+            if (attempts >= maxAttempts) {
+                clearInterval(interval);
+            }
+
+            return;
+        }
 
 
-    /* ==========================================
-       START PROCESSING
-    ========================================== */
+        const sourceText =
+            source.innerText.trim();
 
-    function processCurrentRecord() {
 
-        const itemId =
-            getItemId();
+        if (!sourceText) {
 
-        if (!itemId) {
+            /*
+             * Field exists but CONTENTdm hasn't populated it yet.
+             */
+            if (attempts >= maxAttempts) {
+                clearInterval(interval);
+            }
+
             return;
         }
 
 
         /*
-         * If this is already the processed record,
-         * don't rebuild it unnecessarily.
-         */
-        if (
-            itemId ===
-            lastItemId
-        ) {
-            return;
-        }
-
-
-        lastItemId =
-            itemId;
-
-
-        /*
-         * Remove the previous record's copy.
-         */
-        removeCopy();
-
-
-        /*
-         * Wait for THIS record.
-         */
-        waitForRecord(
-            itemId
-        );
-
-    }
-
-
-    /* ==========================================
-       CONTENTdm EVENTS
-    ========================================== */
-
-    function handleItemEvent(e) {
-
-        if (
-            e.detail &&
-            e.detail.collectionId &&
-            e.detail.collectionId !== 'leirner'
-        ) {
-            return;
-        }
-
-
-        /*
-         * A navigation event means the previous record's
-         * copy is no longer valid.
-         */
-        lastItemId = null;
-
-        removeCopy();
-
-
-        /*
-         * CONTENTdm may fire the event before the new
-         * record has replaced the old DOM.
+         * The source field now contains metadata.
          *
-         * Poll for the new item ID instead of assuming
-         * a fixed delay is sufficient.
+         * Give CONTENTdm two animation frames to finish any
+         * remaining DOM work before cloning it.
          */
-        clearTimeout(timer);
+        clearInterval(interval);
 
-        timer =
-            setTimeout(
-                processCurrentRecord,
-                100
-            );
+        requestAnimationFrame(function () {
 
+            requestAnimationFrame(function () {
+
+                if (getItemId() !== expectedItemId) {
+                    return;
+                }
+
+                buildRelatedMetadata();
+
+            });
+
+        });
+
+    }, 100);
+}
+
+
+    /*
+     * CONTENTdm begins changing records.
+     *
+     * Capture the NEW item ID and wait for its source
+     * metadata rather than cloning immediately.
+     */
+    function handlePageChange() {
+
+        const itemId = getItemId();
+
+        if (!itemId) return;
+
+        waitForCurrentMetadata(itemId);
     }
 
+function scheduleUpdate() {
+    clearTimeout(updateTimer);
 
-    /* ==========================================
-       CONTENTdm NAVIGATION
-    ========================================== */
+    let attempts = 80;
 
+    updateTimer = setInterval(function () {
+        const itemPage = document.querySelector('.row.foo');
+
+        if (!itemPage || attempts <= 0) {
+            clearInterval(updateTimer);
+            return;
+        }
+
+        const mainColumn =
+            itemPage.querySelector('.ItemView-mainColumn');
+
+        const sideColumn =
+            itemPage.querySelector('.ItemView-sideColumn');
+
+        if (!mainColumn || !sideColumn) {
+            attempts--;
+            return;
+        }
+
+        const relate =
+            mainColumn.querySelector('.field-relate');
+
+        const relata =
+            mainColumn.querySelector('.field-relata');
+
+        if (relate || relata) {
+            clearInterval(updateTimer);
+            updateRelatedMetadata();
+            return;
+        }
+
+        attempts--;
+
+    }, 100);
+}
     document.addEventListener(
         'cdm-item-page:ready',
-        handleItemEvent
+        handlePageChange
     );
+
 
     document.addEventListener(
         'cdm-item-page:update',
-        handleItemEvent
+        handlePageChange
     );
 
 
-    /* ==========================================
-       INITIAL PAGE
-    ========================================== */
+    /*
+     * The API formatter has finished updating the source.
+     *
+     * This is the preferred trigger because at this point
+     * the source field is known to contain the current
+     * record's metadata.
+     */
+    document.addEventListener(
+        'leirner:metadata-refreshed',
+        function (e) {
 
-    setTimeout(
-        function () {
+            const expectedItemId =
+                e.detail && e.detail.itemId;
 
-            lastItemId = null;
+            if (!expectedItemId) return;
 
-            processCurrentRecord();
+            if (getItemId() !== expectedItemId) return;
 
-        },
-        500
+
+            requestAnimationFrame(function () {
+
+                requestAnimationFrame(function () {
+
+                    if (getItemId() === expectedItemId) {
+                        buildRelatedMetadata();
+                    }
+
+                });
+
+            });
+
+        }
     );
+
+
+    /*
+     * Initial page load.
+     */
+    const initialItemId = getItemId();
+
+    if (initialItemId) {
+        waitForCurrentMetadata(initialItemId);
+    }
 
 })();
